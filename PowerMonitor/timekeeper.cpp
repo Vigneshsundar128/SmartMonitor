@@ -5,6 +5,7 @@
 #include "lcd_display.h"
 #include "wifi_manager.h"
 #include "config.h"
+#include "watchdog.h"
 
 static WiFiUDP ntpUDP;
 static NTPClient timeClient(ntpUDP, Config::Time::kNtpServer, Config::Time::kUtcOffsetSeconds);
@@ -36,29 +37,29 @@ void timekeeper_update() {
   }
 
   g_lastNtpAttempt = millis();
+  watchdog_feed();
   if (timeClient.update()) {
     g_lastSyncedEpoch = timeClient.getEpochTime();
     g_lastSyncMillis = millis();
     g_timeValid = true;
-  } else if (!g_timeValid) {
-    unsigned long forcedUpdateInterval = timeClient.getUpdateInterval();
-    timeClient.setUpdateInterval(1000);
-    if (timeClient.forceUpdate()) {
-      g_lastSyncedEpoch = timeClient.getEpochTime();
-      g_lastSyncMillis = millis();
-      g_timeValid = true;
-    }
-    timeClient.setUpdateInterval(forcedUpdateInterval);
   }
+  watchdog_feed();
 }
 
 bool timekeeper_is_synced() {
   return g_timeValid;
 }
 
+unsigned long timekeeper_get_epoch() {
+  if (!g_timeValid) return 0;
+  return (unsigned long)current_epoch_time();
+}
+
 void timekeeper_display() {
+  char buf[32];
   if (!g_timeValid) {
-    lcd_write_line(0, String("Date and Time ") + char(2));
+    snprintf(buf, sizeof(buf), "Date and Time %c", 2);
+    lcd_write_line(0, buf);
     lcd_write_line(1, "Date: --/--/----");
     lcd_write_line(2, "Time: --:--:--");
     lcd_write_line(3, "Day: Not Synced");
@@ -76,8 +77,8 @@ void timekeeper_display() {
   int wkday = weekday(epochTime);
   const char* dayName = daysOfWeek[wkday-1];
 
-  char buf[32];
-  lcd_write_line(0, String("Date and Time ") + char(2));
+  snprintf(buf, sizeof(buf), "Date and Time %c", 2);
+  lcd_write_line(0, buf);
 
   snprintf(buf, sizeof(buf), "Date:%02d/%02d/%04d", dy, mn, yr);
   lcd_write_line(1, buf);

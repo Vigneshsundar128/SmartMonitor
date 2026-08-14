@@ -1,6 +1,7 @@
 #include "lcd_display.h"
 #include <LiquidCrystal_I2C.h>
 #include <stdarg.h>
+#include <string.h>
 #include <ESP8266WiFi.h> 
 #include "config.h"
 
@@ -70,13 +71,13 @@ void lcd_printf(const char* fmt, ...) {
   lcd.print(buf);
 }
 
-void lcd_write_line(uint8_t row, const String& text) {
+void lcd_write_line(uint8_t row, const char* text) {
   if (row >= 4) {
     return;
   }
 
   char padded[21];
-  size_t len = text.length();
+  size_t len = strlen(text);
   for (uint8_t i = 0; i < 20; ++i) {
     padded[i] = (i < len) ? text[i] : ' ';
   }
@@ -90,6 +91,10 @@ void lcd_write_line(uint8_t row, const String& text) {
   lcd.print(padded);
   strncpy(lcdLineCache[row], padded, sizeof(lcdLineCache[row]));
   lcdLineCache[row][20] = '\0';
+}
+
+void lcd_write_line(uint8_t row, const String& text) {
+  lcd_write_line(row, text.c_str());
 }
 
 // Interrupt handlers
@@ -125,8 +130,12 @@ void show_screen(int screen) {
 }
 
 void device_info_display() {
+  char line[21];
   lcd_write_line(0, "    Device INFO");
-  lcd_write_line(1, "IP:" + WiFi.localIP().toString());
-  lcd_write_line(2, "MAC:" + WiFi.macAddress());
-  lcd_write_line(3, String("Firmware ver ") + Config::Device::kFirmwareVersion);
+  snprintf(line, sizeof(line), "IP:%s", WiFi.localIP().toString().c_str());
+  lcd_write_line(1, line);
+  snprintf(line, sizeof(line), "MAC:%s", WiFi.macAddress().c_str());
+  lcd_write_line(2, line);
+  snprintf(line, sizeof(line), "Firmware ver %s", Config::Device::kFirmwareVersion);
+  lcd_write_line(3, line);
 }

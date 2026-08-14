@@ -3,6 +3,7 @@
 void pzem_begin();
 void pzem_update();
 void energy_display();
+bool pzem_has_valid_data();
 
 float pzem_get_voltage();
 float pzem_get_current();

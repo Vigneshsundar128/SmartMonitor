@@ -9,6 +9,14 @@
 
 AsyncWebServer server(Config::Web::kPort); // single global server used by OTA and web UI
 
+static void format_metric(char* out, size_t outSize, float value, uint8_t decimals) {
+  if (isnan(value)) {
+    snprintf(out, outSize, "Error");
+  } else {
+    snprintf(out, outSize, "%.*f", decimals, value);
+  }
+}
+
 void webserver_begin() {
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
     request->send_P(200, "text/html", index_html, processor);
@@ -16,14 +24,19 @@ void webserver_begin() {
 
   // data route serves JSON updated by pzem_driver
   server.on("/data", HTTP_GET, [](AsyncWebServerRequest *request){
-    String json = "{";
-    json += "\"voltage\":\"" + String(isnan(pzem_get_voltage()) ? "Error" : String(pzem_get_voltage(), 1)) + "\",";
-    json += "\"current\":\"" + String(isnan(pzem_get_current()) ? "Error" : String(pzem_get_current(), 2)) + "\",";
-    json += "\"power\":\"" + String(isnan(pzem_get_power()) ? "Error" : String(pzem_get_power(), 1)) + "\",";
-    json += "\"energy\":\"" + String(isnan(pzem_get_energy()) ? "Error" : String(pzem_get_energy(), 3)) + "\",";
-    json += "\"frequency\":\"" + String(isnan(pzem_get_frequency()) ? "Error" : String(pzem_get_frequency(), 1)) + "\",";
-    json += "\"pf\":\"" + String(isnan(pzem_get_pf()) ? "Error" : String(pzem_get_pf(), 2)) + "\"";
-    json += "}";
+    char voltage[12], current[12], power[12], energy[14], frequency[12], pf[12];
+    char json[192];
+    format_metric(voltage, sizeof(voltage), pzem_get_voltage(), 1);
+    format_metric(current, sizeof(current), pzem_get_current(), 2);
+    format_metric(power, sizeof(power), pzem_get_power(), 1);
+    format_metric(energy, sizeof(energy), pzem_get_energy(), 3);
+    format_metric(frequency, sizeof(frequency), pzem_get_frequency(), 1);
+    format_metric(pf, sizeof(pf), pzem_get_pf(), 2);
+
+    snprintf(json, sizeof(json),
+             "{\"voltage\":\"%s\",\"current\":\"%s\",\"power\":\"%s\","
+             "\"energy\":\"%s\",\"frequency\":\"%s\",\"pf\":\"%s\"}",
+             voltage, current, power, energy, frequency, pf);
     request->send(200, "application/json", json);
   });
 

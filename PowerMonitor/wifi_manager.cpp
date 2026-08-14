@@ -1,13 +1,26 @@
 #include "wifi_manager.h"
 #include "config.h"
+#include <string.h>
 
 static unsigned long lastReconnectAttempt = 0;
 static bool g_wasConnected = false;
 static wl_status_t g_lastLoggedStatus = WL_IDLE_STATUS;
+static uint8_t g_reconnectFailures = 0;
+
+static bool wifi_credentials_configured() {
+  return Config::Wifi::kSsid[0] != '\0' &&
+         strcmp(Config::Wifi::kSsid, "YOUR_SSID") != 0;
+}
 
 void wifi_begin() {
+  if (!wifi_credentials_configured()) {
+    Serial.println("WiFi disabled: SSID not configured");
+    return;
+  }
+
   WiFi.mode(WIFI_STA);
   WiFi.persistent(false);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.setAutoReconnect(true);
   WiFi.begin(Config::Wifi::kSsid, Config::Wifi::kPassword);
   lastReconnectAttempt = millis();
@@ -15,12 +28,17 @@ void wifi_begin() {
 }
 
 void wifi_update() {
+  if (!wifi_credentials_configured()) {
+    return;
+  }
+
   wl_status_t status = WiFi.status();
   if (status == WL_CONNECTED) {
     if (!g_wasConnected) {
       Serial.print("Connected. IP: ");
       Serial.println(WiFi.localIP());
       g_wasConnected = true;
+      g_reconnectFailures = 0;
     }
     return;
   }
@@ -34,7 +52,17 @@ void wifi_update() {
 
   if (millis() - lastReconnectAttempt >= Config::Wifi::kRetryIntervalMs) {
     Serial.println("Retrying WiFi...");
-    WiFi.disconnect();
+    ++g_reconnectFailures;
+    if (g_reconnectFailures >= Config::Wifi::kRadioResetAfterFailures) {
+      Serial.println("Resetting WiFi radio");
+      WiFi.mode(WIFI_OFF);
+      delay(50);
+      WiFi.mode(WIFI_STA);
+      WiFi.setSleepMode(WIFI_NONE_SLEEP);
+      WiFi.setAutoReconnect(true);
+      g_reconnectFailures = 0;
+    }
+    WiFi.disconnect(false);
     WiFi.begin(Config::Wifi::kSsid, Config::Wifi::kPassword);
     lastReconnectAttempt = millis();
   }

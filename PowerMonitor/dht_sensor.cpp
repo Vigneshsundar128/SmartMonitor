@@ -2,6 +2,7 @@
 #include <DHT.h>
 #include "lcd_display.h"
 #include "weather.h" // to show internet weather strings
+#include "config.h"
 
 #define DHTTYPE DHT11
 static const uint8_t DHTPin = D3;
@@ -9,18 +10,35 @@ static DHT dht(DHTPin, DHTTYPE);
 
 static float g_temp = NAN;
 static float g_hum = NAN;
+static unsigned long g_lastReadMs = 0;
+
+static void update_dht_cache() {
+  if (g_lastReadMs != 0 && millis() - g_lastReadMs < Config::Sensors::kDhtMinReadIntervalMs) {
+    return;
+  }
+
+  g_lastReadMs = millis();
+  float nextTemp = dht.readTemperature();
+  float nextHum = dht.readHumidity();
+  if (!isnan(nextTemp)) {
+    g_temp = nextTemp;
+  }
+  if (!isnan(nextHum)) {
+    g_hum = nextHum;
+  }
+}
 
 void dht_begin() {
   dht.begin();
 }
 
 float dht_get_temperature() {
-  g_temp = dht.readTemperature();
+  update_dht_cache();
   return g_temp;
 }
 
 float dht_get_humidity() {
-  g_hum = dht.readHumidity();
+  update_dht_cache();
   return g_hum;
 }
 
@@ -32,7 +50,11 @@ void sensor_display() {
 
   lcd_write_line(0, "Weather        Ch,IN");
 
-  snprintf(line, sizeof(line), "L%cT:%2d%cC H:%2d%%", 1, (int)localTemp, 223, (int)localHum);
+  if (isnan(localTemp) || isnan(localHum)) {
+    snprintf(line, sizeof(line), "L%cSensor Error", 1);
+  } else {
+    snprintf(line, sizeof(line), "L%cT:%2d%cC H:%2d%%", 1, (int)localTemp, 223, (int)localHum);
+  }
   lcd_write_line(1, line);
 
   if (weather_has_data()) {
@@ -42,5 +64,6 @@ void sensor_display() {
   }
   lcd_write_line(2, line);
 
-  lcd_write_line(3, String(char(1)) + remoteDesc);
+  snprintf(line, sizeof(line), "%c%s", 1, remoteDesc);
+  lcd_write_line(3, line);
 }

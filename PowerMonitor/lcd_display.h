@@ -16,6 +16,7 @@ void lcd_print(const char* s);
 void lcd_set_cursor(uint8_t c, uint8_t r);
 void lcd_write_custom(uint8_t id);
 void lcd_printf(const char* fmt, ...);
+void lcd_write_line(uint8_t row, const char* text);
 void lcd_write_line(uint8_t row, const String& text);
 
 void show_screen(int screen);
