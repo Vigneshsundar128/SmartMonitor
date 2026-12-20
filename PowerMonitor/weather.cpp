@@ -77,7 +77,6 @@ void weather_update() {
   WiFiClient plainClient;
   if (https) {
     secureClient.setInsecure();
-    secureClient.setBufferSizes(4096, 512);  // keeps TLS RAM use low on the ESP8266
     secureClient.setTimeout(Config::Weather::kHttpTimeoutMs);
   } else {
     plainClient.setTimeout(Config::Weather::kHttpTimeoutMs);

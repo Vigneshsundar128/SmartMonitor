@@ -5,6 +5,7 @@
 #include "weather.h"
 #include "timekeeper.h"
 #include "daily_tracker.h"
+#include "scheduler.h"
 #include <ESPAsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <ElegantOTA.h>
@@ -80,8 +81,9 @@ static void handle_status(AsyncWebServerRequest* request) {
   r->printf(",\"rssi\":%ld,\"uptime\":%lu,\"heap\":%lu}",
             (long)wifi_get_rssi(), millis() / 1000UL, (unsigned long)ESP.getFreeHeap());
 
-  r->printf(",\"time\":{\"synced\":%s,\"epoch\":%lu}",
-            timekeeper_is_synced() ? "true" : "false", timekeeper_get_epoch());
+  r->printf(",\"time\":{\"synced\":%s,\"epoch\":%lu,\"sinceSync\":%lu}",
+            timekeeper_is_synced() ? "true" : "false", timekeeper_get_epoch(),
+            timekeeper_seconds_since_sync());
 
   r->printf(",\"power\":{\"online\":%s,\"voltage\":", meterOk ? "true" : "false");
   json_num(*r, pzem_get_voltage(), 1);
@@ -97,9 +99,9 @@ static void handle_status(AsyncWebServerRequest* request) {
   json_num(*r, pzem_get_pf(), 2);
 
   r->print(F("},\"indoor\":{\"temp\":"));
-  json_num(*r, dht_get_temperature(), 1);
+  json_num(*r, dht_cached_temperature(), 1);
   r->print(F(",\"hum\":"));
-  json_num(*r, dht_get_humidity(), 0);
+  json_num(*r, dht_cached_humidity(), 0);
 
   r->printf("},\"weather\":{\"ok\":%s", wx.valid ? "true" : "false");
   if (wx.valid) {
@@ -130,7 +132,20 @@ static void handle_status(AsyncWebServerRequest* request) {
   r->print(Config::Billing::kCurrency);  // already JSON-escaped in config.h
   r->print(F("\",\"maxLoad\":"));
   json_num(*r, Config::Billing::kMaxLoadWatts, 0);
-  r->print(F("}}"));
+  r->print(F("}"));
+
+  // Scheduler health: run time per task in microseconds and budget overruns.
+  r->print(F(",\"tasks\":["));
+  for (uint8_t i = 0; i < scheduler_task_count(); ++i) {
+    const TaskInfo& t = scheduler_task(i);
+    if (i) r->print(',');
+    r->print(F("{\"name\":"));
+    json_str(*r, t.name);
+    r->printf(",\"runs\":%lu,\"lastUs\":%lu,\"maxUs\":%lu,\"budgetUs\":%lu,\"overruns\":%lu}",
+              (unsigned long)t.runs, (unsigned long)t.lastUs, (unsigned long)t.maxUs,
+              (unsigned long)t.budgetUs, (unsigned long)t.overruns);
+  }
+  r->print(F("]}"));
   request->send(r);
 }
 

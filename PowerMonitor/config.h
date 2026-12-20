@@ -20,7 +20,7 @@ static constexpr uint8_t kRadioResetAfterFailures = 6;
 namespace Time {
 static constexpr long kUtcOffsetSeconds = 19800;
 static constexpr const char* kNtpServer = "pool.ntp.org";
-static constexpr unsigned long kInitialRetryIntervalMs = 15000UL;
+// NTP only (no RTC). The core's SNTP client retries on its own until the first sync.
 static constexpr unsigned long kResyncIntervalMs = 300000UL;
 }  // namespace Time
 

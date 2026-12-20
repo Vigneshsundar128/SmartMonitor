@@ -32,6 +32,13 @@ void dht_begin() {
   dht.begin();
 }
 
+void dht_update() {
+  update_dht_cache();
+}
+
+float dht_cached_temperature() { return g_temp; }
+float dht_cached_humidity() { return g_hum; }
+
 float dht_get_temperature() {
   update_dht_cache();
   return g_temp;
