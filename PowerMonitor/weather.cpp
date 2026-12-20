@@ -1,26 +1,63 @@
 #include "weather.h"
 #include <ESP8266HTTPClient.h>
+#include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
 #include <string.h>
 #include "wifi_manager.h"
+#include "watchdog.h"
 #include "config.h"
 
-static float g_temp = NAN;
-static int g_hum = 0;
-static char g_desc[32] = "No weather data";
-static bool g_hasWeatherData = false;
+static WeatherData g_wx;
 
-float weather_get_temp() { return g_temp; }
-int weather_get_humidity() { return g_hum; }
-const char* weather_get_desc() { return g_desc; }
-bool weather_has_data() { return g_hasWeatherData; }
+const WeatherData& weather_get() { return g_wx; }
+float weather_get_temp() { return g_wx.temp; }
+int weather_get_humidity() { return g_wx.humidity; }
+const char* weather_get_desc() { return g_wx.desc; }
+bool weather_has_data() { return g_wx.valid; }
 
 void weather_begin() {
-  g_temp = NAN;
-  g_hum = 0;
-  snprintf(g_desc, sizeof(g_desc), "No weather data");
-  g_hasWeatherData = false;
+  memset(&g_wx, 0, sizeof(g_wx));
+  g_wx.temp = NAN;
+  g_wx.feelsLike = NAN;
+  g_wx.windSpeed = NAN;
+  snprintf(g_wx.desc, sizeof(g_wx.desc), "No weather data");
+}
+
+static void copy_str(char* out, size_t outSize, const char* in) {
+  snprintf(out, outSize, "%s", in ? in : "");
+}
+
+// Accepts both the /weather (current) and /forecast (list[0]) response shapes.
+static bool parse_weather(JsonDocument& doc) {
+  bool isForecast = doc["list"].is<JsonArray>();
+  JsonVariantConst root = doc.as<JsonVariantConst>();
+  JsonVariantConst now = isForecast ? root["list"][0] : root;
+  JsonVariantConst place = isForecast ? root["city"] : root;
+
+  float temp = now["main"]["temp"] | NAN;
+  int hum = now["main"]["humidity"] | -1;
+  if (isnan(temp) || hum < 0 || hum > 100) {
+    return false;
+  }
+
+  long tz = place["timezone"] | 0L;
+  uint32_t rise = isForecast ? (place["sunrise"] | 0UL) : (root["sys"]["sunrise"] | 0UL);
+  uint32_t set = isForecast ? (place["sunset"] | 0UL) : (root["sys"]["sunset"] | 0UL);
+
+  g_wx.temp = temp;
+  g_wx.feelsLike = now["main"]["feels_like"] | NAN;
+  g_wx.humidity = hum;
+  g_wx.windSpeed = now["wind"]["speed"] | NAN;
+  copy_str(g_wx.desc, sizeof(g_wx.desc), now["weather"][0]["description"] | "Weather");
+  copy_str(g_wx.condition, sizeof(g_wx.condition), now["weather"][0]["main"] | "");
+  copy_str(g_wx.icon, sizeof(g_wx.icon), now["weather"][0]["icon"] | "");
+  copy_str(g_wx.city, sizeof(g_wx.city), place["name"] | "");
+  g_wx.sunrise = rise ? (uint32_t)(rise + tz) : 0;
+  g_wx.sunset = set ? (uint32_t)(set + tz) : 0;
+  g_wx.updatedMs = millis();
+  g_wx.valid = true;
+  return true;
 }
 
 void weather_update() {
@@ -29,54 +66,76 @@ void weather_update() {
     return;
   }
 
-  if (Config::Weather::kApiUrl[0] == '\0' ||
-      strcmp(Config::Weather::kApiUrl, "YOUR_OPENWEATHERMAP_URL") == 0) {
+  const char* url = Config::Weather::kApiUrl;
+  if (url[0] == '\0' || strcmp(url, "YOUR_OPENWEATHERMAP_URL") == 0) {
     Serial.println("Skipping weather update: weather API URL not configured");
     return;
   }
 
-  WiFiClientSecure client;
-  client.setInsecure();
-  client.setTimeout(Config::Weather::kHttpTimeoutMs);
+  bool https = strncmp(url, "https://", 8) == 0;
+  WiFiClientSecure secureClient;
+  WiFiClient plainClient;
+  if (https) {
+    secureClient.setInsecure();
+    secureClient.setBufferSizes(4096, 512);  // keeps TLS RAM use low on the ESP8266
+    secureClient.setTimeout(Config::Weather::kHttpTimeoutMs);
+  } else {
+    plainClient.setTimeout(Config::Weather::kHttpTimeoutMs);
+  }
+  WiFiClient& client = https ? static_cast<WiFiClient&>(secureClient) : plainClient;
+
   HTTPClient http;
-  if (!http.begin(client, Config::Weather::kApiUrl)) {
-    Serial.println("Failed to begin HTTP");
+  http.useHTTP10(true);  // no chunked encoding, so the body can be parsed as a stream
+  http.setTimeout(Config::Weather::kHttpTimeoutMs);
+  if (!http.begin(client, url)) {
+    Serial.println("Weather: failed to begin HTTP");
     return;
   }
-  http.setTimeout(Config::Weather::kHttpTimeoutMs);
-  int code = http.GET();
-  if (code > 0) {
-    int payloadSize = http.getSize();
-    if (payloadSize > Config::Weather::kMaxPayloadBytes) {
-      Serial.println("Weather payload too large");
-      http.end();
-      return;
-    }
 
-    String payload = http.getString();
-    StaticJsonDocument<2048> doc;
-    auto err = deserializeJson(doc, payload);
-    if (!err) {
-      JsonObject forecast = doc["list"][0];
-      float nextTemp = forecast["main"]["temp"] | NAN;
-      int nextHum = forecast["main"]["humidity"] | -1;
-      const char* nextDesc = forecast["weather"][0]["description"] | "Weather";
-      if (!isnan(nextTemp) && nextHum >= 0 && nextHum <= 100) {
-        g_temp = nextTemp;
-        g_hum = nextHum;
-        snprintf(g_desc, sizeof(g_desc), "%s", nextDesc);
-        g_hasWeatherData = true;
-        Serial.println("Weather updated");
-      } else {
-        Serial.println("Weather data invalid");
-      }
-    } else {
-      Serial.print("JSON error: ");
-      Serial.println(err.c_str());
-    }
-  } else {
-    Serial.print("HTTP error: ");
-    Serial.println(http.errorToString(code));
+  watchdog_feed();
+  int code = http.GET();
+  watchdog_feed();
+  if (code != HTTP_CODE_OK) {
+    Serial.print("Weather HTTP error: ");
+    Serial.println(code > 0 ? String(code) : http.errorToString(code));
+    http.end();
+    return;
   }
+
+  // Keep only the fields we use, so even a full 5-day forecast fits in RAM.
+  JsonDocument filter;
+  JsonObject f = filter.to<JsonObject>();
+  for (JsonObject node : {f, f["list"].add<JsonObject>()}) {
+    node["main"]["temp"] = true;
+    node["main"]["feels_like"] = true;
+    node["main"]["humidity"] = true;
+    node["wind"]["speed"] = true;
+    node["weather"][0]["description"] = true;
+    node["weather"][0]["main"] = true;
+    node["weather"][0]["icon"] = true;
+  }
+  f["name"] = true;
+  f["timezone"] = true;
+  f["sys"]["sunrise"] = true;
+  f["sys"]["sunset"] = true;
+  f["city"]["name"] = true;
+  f["city"]["timezone"] = true;
+  f["city"]["sunrise"] = true;
+  f["city"]["sunset"] = true;
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
   http.end();
+  watchdog_feed();
+
+  if (err) {
+    Serial.print("Weather JSON error: ");
+    Serial.println(err.c_str());
+    return;
+  }
+  if (parse_weather(doc)) {
+    Serial.println("Weather updated");
+  } else {
+    Serial.println("Weather data invalid");
+  }
 }

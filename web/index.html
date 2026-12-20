@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Smart Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffb547' d='M13 2 4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0d0b1e;--bg2:#151231;--ink:#fff;--ink2:rgba(255,255,255,.72);--ink3:rgba(255,255,255,.48);
+  --glass:rgba(255,255,255,.07);--glass2:rgba(255,255,255,.12);--line:rgba(255,255,255,.1);
+  --amber:#ffb547;--coral:#ff7a6b;--violet:#8b5cf6;--sky:#5ac8fa;--mint:#4ade80;--rose:#f472b6;
+  --r:28px;--rs:18px;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;background:#0d0b1e}
+body{min-height:100vh;color:var(--ink);background:
+  radial-gradient(900px 600px at 10% -10%,rgba(139,92,246,.28),transparent 60%),
+  radial-gradient(800px 600px at 110% 10%,rgba(255,122,107,.18),transparent 60%),
+  radial-gradient(900px 700px at 50% 120%,rgba(90,200,250,.14),transparent 60%),var(--bg);
+  background-attachment:fixed;-webkit-font-smoothing:antialiased;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+svg{display:block}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app{max-width:1180px;margin:0 auto;display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:960px){.app{grid-template-columns:420px 1fr;align-items:start}.hero{position:sticky;top:20px}}
+.col{display:grid;gap:20px;min-width:0}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;overflow:hidden;border-radius:36px;padding:22px 22px 20px;isolation:isolate;
+  box-shadow:0 30px 60px -20px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25);transition:background 1.2s}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--sky-grad);transition:opacity 1s}
+.hero[data-sky=morning]{--sky-grad:linear-gradient(170deg,#ffc36b 0%,#ff8a5c 38%,#a35bd8 78%,#3b2a7a 100%)}
+.hero[data-sky=day]{--sky-grad:linear-gradient(170deg,#8fd8ff 0%,#4aa3f0 40%,#3a63d8 80%,#2b2f86 100%)}
+.hero[data-sky=evening]{--sky-grad:linear-gradient(170deg,#ff9a8b 0%,#e05ea8 40%,#7b3fd1 75%,#2a1a62 100%)}
+.hero[data-sky=night]{--sky-grad:linear-gradient(170deg,#3b2a8c 0%,#24196a 40%,#140f3f 80%,#0c0a26 100%)}
+.hero[data-wx=rain],.hero[data-wx=storm]{--sky-grad:linear-gradient(170deg,#7d93ad 0%,#56708f 40%,#3a4b6b 80%,#232a45 100%)}
+.hero[data-wx=snow]{--sky-grad:linear-gradient(170deg,#e3ecf5 0%,#b5c8dc 40%,#7e97b8 80%,#4b5f86 100%)}
+.hero[data-wx=mist]{--sky-grad:linear-gradient(170deg,#c3ccd6 0%,#99a6b5 45%,#6d7a92 85%,#454f6b 100%)}
+.hero[data-sky=night][data-wx=rain],.hero[data-sky=night][data-wx=storm]{--sky-grad:linear-gradient(170deg,#3a4566 0%,#26304d 50%,#141a30 100%)}
+
+.top{display:flex;align-items:center;gap:10px}
+.loc{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;letter-spacing:.2px;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+.loc .ico{width:16px;height:16px}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;
+  background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.25)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+.dot.off{background:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.25)}
+.dot.live{animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(74,222,128,0)}}
+.ibtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.18);
+  border:1px solid rgba(255,255,255,.3);cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ibtn .ico{width:18px;height:18px}
+.greet{margin-top:16px;font-size:26px;font-weight:700;letter-spacing:-.4px;text-shadow:0 2px 12px rgba(0,0,0,.18)}
+.sub{font-size:13px;color:rgba(255,255,255,.85);margin-top:2px}
+
+.scene{margin:6px -22px 0;height:210px;position:relative}
+.scene svg{width:100%;height:100%;overflow:visible}
+.temp{text-align:center;margin-top:14px}
+.temp .big{font-size:88px;line-height:1;font-weight:200;letter-spacing:-4px;text-shadow:0 6px 30px rgba(0,0,0,.2)}
+.temp .big sup{font-size:40px;font-weight:300;vertical-align:top;position:relative;top:10px;margin-left:2px;letter-spacing:0}
+.temp .cond{font-size:15px;font-weight:700;letter-spacing:3px;text-transform:uppercase;margin-top:4px}
+.temp .when{font-size:13px;color:rgba(255,255,255,.8);margin-top:4px}
+.hl{display:flex;justify-content:center;gap:14px;margin-top:8px;font-size:12px;color:rgba(255,255,255,.85)}
+.hl b{font-weight:700;color:#fff}
+
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.fact{display:flex;align-items:center;gap:10px;padding:12px;border-radius:var(--rs);background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fact .fi{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.18);flex:none}
+.fact .fi .ico{width:18px;height:18px}
+.fact small{display:block;font-size:11px;color:rgba(255,255,255,.75);font-weight:600;letter-spacing:.3px}
+.fact span{font-size:16px;font-weight:700}
+
+/* scene elements */
+.sun,.moon,.stars,.cl,.rain,.snow,.bolt,.fog{transition:opacity .8s}
+.hero:not([data-sky=night]) .moon,.hero:not([data-sky=night]) .stars{opacity:0}
+.hero[data-sky=night] .sun{opacity:0}
+.hero:is([data-wx=rain],[data-wx=storm],[data-wx=snow],[data-wx=mist]) :is(.sun,.moon,.stars){opacity:0}
+.hero[data-wx=clear] .cl{opacity:0}
+.hero[data-wx=clear] .cl.c1{opacity:.0}
+.hero:not([data-wx=rain]):not([data-wx=storm]) .rain{opacity:0}
+.hero:not([data-wx=snow]) .snow{opacity:0}
+.hero:not([data-wx=storm]) .bolt{opacity:0}
+.hero:not([data-wx=mist]) .fog{opacity:0}
+.hero[data-wx=snow] .grass{fill:#f2f6fb}.hero[data-wx=snow] .grass2{fill:#dfe7f1}
+.hero[data-wx=snow] .roof{fill:#fff}.hero[data-wx=snow] .leaf{fill:#e9f0f7}
+.sunrays{transform-origin:250px 52px;animation:spin 40s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.drift{animation:drift 14s ease-in-out infinite alternate}
+.drift2{animation:drift 18s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translateX(22px)}}
+.rain line{stroke:rgba(255,255,255,.7);stroke-width:2;stroke-linecap:round;animation:fall .9s linear infinite}
+@keyframes fall{from{transform:translate(0,-30px);opacity:0}20%{opacity:1}to{transform:translate(-8px,150px);opacity:0}}
+.snow circle{fill:#fff;animation:flake 4s linear infinite}
+@keyframes flake{from{transform:translate(0,-30px);opacity:0}15%{opacity:1}to{transform:translate(10px,160px);opacity:0}}
+.bolt{animation:flash 5s infinite}
+@keyframes flash{0%,88%,100%{opacity:0}90%,94%{opacity:1}92%{opacity:.2}}
+.twinkle{animation:tw 3s ease-in-out infinite alternate}
+@keyframes tw{to{opacity:.25}}
+.win{transition:fill .8s}
+.hero.lit .win{fill:#ffd36e;filter:url(#glow)}
+.smoke circle{fill:rgba(255,255,255,.55);animation:smoke 4s ease-out infinite}
+@keyframes smoke{from{transform:translate(0,0) scale(.6);opacity:.8}to{transform:translate(12px,-40px) scale(1.6);opacity:0}}
+.hero:not(.cold) .smoke{display:none}
+
+/* ---------- Cards ---------- */
+.card{position:relative;border-radius:var(--r);padding:20px;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.04));
+  border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 20px 50px -25px rgba(0,0,0,.6)}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.ch h2{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.ch .ico{color:var(--amber)}
+.ch .meta{margin-left:auto;font-size:12px;color:var(--ink3);font-weight:600}
+
+/* live power */
+.live{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+@media(max-width:520px){.live{grid-template-columns:1fr}.gauge{margin:0 auto}}
+.gauge{position:relative;width:180px;height:180px}
+.gauge svg{width:100%;height:100%;transform:rotate(135deg)}
+.gauge .trk{stroke:rgba(255,255,255,.08)}
+.gauge .val{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.gauge .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.gauge .pw{font-size:40px;font-weight:300;letter-spacing:-1.5px;line-height:1}
+.gauge .pu{font-size:13px;color:var(--ink3);font-weight:600;margin-top:4px}
+.gauge .pl{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-top:8px;padding:4px 10px;border-radius:99px;background:rgba(74,222,128,.15);color:var(--mint);justify-self:center}
+.gauge .pl.mid{background:rgba(255,181,71,.15);color:var(--amber)}
+.gauge .pl.hi{background:rgba(248,113,113,.18);color:#fca5a5}
+.trend{min-width:0}
+.trend .tl{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--ink3);font-weight:600}
+.trend .tl b{font-size:22px;color:#fff;font-weight:600;letter-spacing:-.5px}
+.spark{height:110px;margin-top:8px}
+.spark svg{width:100%;height:100%;overflow:visible}
+.spark .ln{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.trend .rng{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:6px}
+
+/* capsules */
+.caps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:end;margin-top:18px}
+.cap{appearance:none;border:1px solid var(--line);color:#fff;font:inherit;cursor:pointer;border-radius:999px;padding:16px 4px 14px;
+  background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;gap:8px;transition:all .35s cubic-bezier(.2,.8,.2,1);min-width:0}
+.cap .ico{width:22px;height:22px;opacity:.9}
+.cap .cv{font-size:15px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.cap .cl2{font-size:10px;font-weight:700;letter-spacing:.8px;color:var(--ink3);text-transform:uppercase}
+.cap:hover{background:rgba(255,255,255,.1)}
+.cap.on{padding:26px 4px 22px;background:linear-gradient(180deg,var(--c1),var(--c2));border-color:transparent;box-shadow:0 14px 30px -10px var(--c2)}
+.cap.on .cl2{color:rgba(255,255,255,.85)}
+@media(max-width:420px){.cap .cv{font-size:13px}.cap{padding:14px 2px 12px}.caps{gap:6px}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:620px){.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}}
+.stat{border-radius:var(--rs);padding:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.stat small{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--ink3);text-transform:uppercase}
+.stat small .ico{width:14px;height:14px}
+.stat .sv{font-size:24px;font-weight:600;letter-spacing:-.6px;margin-top:6px}
+.stat .sv u{text-decoration:none;font-size:13px;color:var(--ink3);font-weight:600;margin-left:3px;letter-spacing:0}
+.stat .sd{font-size:12px;color:var(--ink2);margin-top:2px}
+.up{color:#fca5a5}.down{color:var(--mint)}
+
+/* week */
+.week{background:linear-gradient(165deg,#7c4dff 0%,#5b2fd6 45%,#2f1a86 100%);border:0;overflow:hidden}
+.week::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%)}
+.week .ch .ico{color:#fff}
+.wl{list-style:none;position:relative;z-index:1}
+.wr{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.12)}
+.wr:first-child{border-top:0}
+.wr .wd{font-size:14px;color:rgba(255,255,255,.8);font-weight:600}
+.wr .wd em{display:block;font-style:normal;font-size:11px;color:rgba(255,255,255,.55);font-weight:600}
+.wr .wb{display:flex;align-items:center;gap:10px;min-width:0}
+.wr .bar{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}
+.wr .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffd36e,#ff8a5c);transition:width .8s}
+.wr .tag{font-size:11px;font-weight:700;color:rgba(255,255,255,.75);width:56px}
+.wr .wv{font-size:24px;font-weight:300;letter-spacing:-.8px;text-align:right;min-width:86px}
+.wr .wv u{text-decoration:none;font-size:12px;font-weight:600;color:rgba(255,255,255,.6);margin-left:2px;letter-spacing:0}
+.wr.today .wd{color:#fff}
+.wr.today .bar i{background:linear-gradient(90deg,#7ef0c1,#4ade80)}
+
+/* month */
+.mtabs{display:inline-flex;margin-left:auto;padding:3px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.mtabs button{appearance:none;border:0;background:none;color:var(--ink3);font:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer}
+.mtabs button.on{background:#fff;color:#151231}
+.bars{display:grid;grid-template-columns:repeat(31,1fr);gap:3px;align-items:end;height:130px;margin-top:6px}
+.bars i{display:block;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--amber),var(--coral));min-height:3px;transition:height .7s cubic-bezier(.2,.8,.2,1);position:relative}
+.bars i.z{background:rgba(255,255,255,.08)}
+.bars i.t{background:linear-gradient(180deg,#7ef0c1,#22c55e)}
+.bars i:hover::after{content:attr(data-t);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;background:#fff;color:#151231;padding:4px 8px;border-radius:8px;z-index:2}
+.bx{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:6px}
+.msum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+@media(max-width:520px){.msum{grid-template-columns:1fr 1fr}}
+
+/* device */
+.dev{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kv{padding:12px 14px;border-radius:var(--rs);background:rgba(255,255,255,.05);border:1px solid var(--line);min-width:0}
+.kv small{display:block;font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--ink3);text-transform:uppercase}
+.kv span{display:block;font-size:14px;font-weight:600;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sig{display:inline-flex;gap:2px;align-items:end;height:12px;margin-right:6px;vertical-align:-1px}
+.sig i{width:3px;border-radius:1px;background:rgba(255,255,255,.2)}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:7px}.sig i:nth-child(3){height:10px}.sig i:nth-child(4){height:12px}
+.sig i.on{background:var(--mint)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-size:13px;font-weight:700;padding:10px 16px;border-radius:99px;
+  background:rgba(255,255,255,.08);border:1px solid var(--line);transition:background .2s}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn.pri{background:linear-gradient(135deg,var(--amber),var(--coral));border:0;color:#2a1305}
+.btn .ico{width:16px;height:16px}
+.foot{text-align:center;font-size:12px;color:var(--ink3);margin-top:8px}
+.num{font-variant-numeric:tabular-nums}
+.banner{display:none;align-items:center;gap:10px;padding:12px 16px;border-radius:var(--rs);background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.3);color:#fecaca;font-size:13px;font-weight:600}
+.banner.show{display:flex}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-amp" viewBox="0 0 24 24"><path d="M4 8h12l-3-3M20 16H8l3 3"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4 5-3"/></symbol>
+    <symbol id="i-pf" viewBox="0 0 24 24"><path d="M12 14l4-4M3.3 17a10 10 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></symbol>
+    <symbol id="i-energy" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M22 11v2M11 9l-2 3h4l-2 3"/></symbol>
+    <symbol id="i-therm" viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.7s7 7.3 7 12.3a7 7 0 0 1-14 0c0-5 7-12.3 7-12.3z"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-rise" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/></symbol>
+    <symbol id="i-set" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></symbol>
+  </defs>
+</svg>
+
+<main class="app">
+  <!-- ============ HERO ============ -->
+  <section class="hero" id="hero" data-sky="day" data-wx="clouds" aria-label="Weather and home">
+    <div class="top">
+      <div class="loc"><svg class="ico"><use href="#i-pin"/></svg><span id="city">Smart Monitor</span></div>
+      <div class="spacer"></div>
+      <span class="chip"><i class="dot live" id="dot"></i><span id="conn">Connecting</span></span>
+      <a class="ibtn" href="#device" aria-label="Device info"><svg class="ico"><use href="#i-info"/></svg></a>
+    </div>
+    <div class="greet" id="greet">Hello</div>
+    <div class="sub" id="devname">Power Monitor</div>
+
+    <div class="scene">
+      <svg viewBox="0 0 360 210" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Weather illustration">
+        <defs>
+          <radialGradient id="sunG"><stop offset="0" stop-color="#fff6c8"/><stop offset=".55" stop-color="#ffd36e"/><stop offset="1" stop-color="#ffb547"/></radialGradient>
+          <radialGradient id="sunH"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".7"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
+          <linearGradient id="cloudG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe6f3"/></linearGradient>
+          <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd7a8"/><stop offset="1" stop-color="#f0a86d"/></linearGradient>
+          <linearGradient id="roofG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2604f"/><stop offset="1" stop-color="#b83f3a"/></linearGradient>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <mask id="moonM"><rect width="360" height="210" fill="#fff"/><circle cx="262" cy="42" r="20" fill="#000"/></mask>
+        </defs>
+        <g class="stars" fill="#fff">
+          <circle class="twinkle" cx="40" cy="30" r="1.4"/><circle class="twinkle" cx="92" cy="18" r="1" style="animation-delay:.6s"/>
+          <circle class="twinkle" cx="140" cy="40" r="1.2" style="animation-delay:1.2s"/><circle class="twinkle" cx="196" cy="14" r="1" style="animation-delay:.3s"/>
+          <circle class="twinkle" cx="310" cy="96" r="1.2" style="animation-delay:.9s"/><circle class="twinkle" cx="70" cy="72" r="1" style="animation-delay:1.5s"/>
+          <circle class="twinkle" cx="226" cy="66" r="1" style="animation-delay:2s"/>
+        </g>
+        <g class="sun">
+          <circle cx="250" cy="52" r="56" fill="url(#sunH)"/>
+          <g class="sunrays" stroke="#ffe08a" stroke-width="3" stroke-linecap="round" opacity=".8">
+            <path d="M250 10v8M250 86v8M208 52h8M284 52h8M220 22l6 6M274 76l6 6M220 82l6-6M274 28l6-6"/>
+          </g>
+          <circle cx="250" cy="52" r="24" fill="url(#sunG)"/>
+        </g>
+        <g class="moon">
+          <circle cx="250" cy="52" r="46" fill="url(#sunH)" opacity=".35"/>
+          <circle cx="250" cy="52" r="22" fill="#fdf3c7" mask="url(#moonM)"/>
+        </g>
+        <g class="cl c1 drift" fill="url(#cloudG)" opacity=".95">
+          <ellipse cx="64" cy="58" rx="34" ry="14"/><circle cx="54" cy="50" r="14"/><circle cx="74" cy="46" r="18"/>
+        </g>
+        <g class="cl c2 drift2" fill="url(#cloudG)">
+          <ellipse cx="228" cy="80" rx="38" ry="14"/><circle cx="216" cy="72" r="15"/><circle cx="240" cy="66" r="20"/>
+        </g>
+        <g class="cl c3 drift" fill="url(#cloudG)" opacity=".85">
+          <ellipse cx="150" cy="34" rx="26" ry="10"/><circle cx="144" cy="28" r="11"/><circle cx="158" cy="25" r="13"/>
+        </g>
+        <path class="bolt" d="M236 88l-12 22h10l-6 18 18-26h-10l6-14z" fill="#ffe066" filter="url(#glow)"/>
+        <g class="rain">
+          <line x1="40" y1="70" x2="36" y2="82"/><line x1="78" y1="60" x2="74" y2="72" style="animation-delay:.3s"/>
+          <line x1="120" y1="70" x2="116" y2="82" style="animation-delay:.6s"/><line x1="160" y1="50" x2="156" y2="62" style="animation-delay:.15s"/>
+          <line x1="200" y1="80" x2="196" y2="92" style="animation-delay:.45s"/><line x1="240" y1="90" x2="236" y2="102" style="animation-delay:.75s"/>
+          <line x1="280" y1="70" x2="276" y2="82" style="animation-delay:.2s"/><line x1="318" y1="60" x2="314" y2="72" style="animation-delay:.55s"/>
+          <line x1="100" y1="40" x2="96" y2="52" style="animation-delay:.85s"/><line x1="300" y1="40" x2="296" y2="52" style="animation-delay:.4s"/>
+        </g>
+        <g class="snow">
+          <circle cx="40" cy="60" r="2.5"/><circle cx="84" cy="40" r="2" style="animation-delay:1s"/><circle cx="128" cy="62" r="2.5" style="animation-delay:2s"/>
+          <circle cx="170" cy="34" r="2" style="animation-delay:.5s"/><circle cx="214" cy="70" r="2.5" style="animation-delay:1.5s"/><circle cx="258" cy="46" r="2" style="animation-delay:2.5s"/>
+          <circle cx="300" cy="64" r="2.5" style="animation-delay:3s"/><circle cx="330" cy="38" r="2" style="animation-delay:1.8s"/>
+        </g>
+        <!-- ground -->
+        <ellipse class="grass2" cx="180" cy="192" rx="200" ry="20" fill="#5fae6b"/>
+        <ellipse class="grass" cx="180" cy="196" rx="170" ry="14" fill="#7cc576"/>
+        <path d="M170 206c4-10 10-16 22-22" stroke="#e8d3a8" stroke-width="10" fill="none" stroke-linecap="round" opacity=".85"/>
+        <!-- trees -->
+        <g><rect x="78" y="150" width="6" height="26" rx="2" fill="#7a4e2d"/><circle class="leaf" cx="81" cy="140" r="20" fill="#4f9d5a"/><circle class="leaf" cx="72" cy="148" r="12" fill="#5fb36b"/></g>
+        <g><rect x="282" y="152" width="5" height="22" rx="2" fill="#7a4e2d"/><path class="leaf" d="M284.5 110l-18 46h36z" fill="#3f8a4e"/></g>
+        <!-- house -->
+        <g>
+          <g class="smoke"><circle cx="214" cy="104" r="5"/><circle cx="214" cy="104" r="5" style="animation-delay:1.3s"/><circle cx="214" cy="104" r="5" style="animation-delay:2.6s"/></g>
+          <rect x="208" y="108" width="12" height="22" fill="#a8483f"/>
+          <rect x="132" y="132" width="96" height="52" rx="3" fill="url(#wallG)"/>
+          <path class="roof" d="M122 136 180 98l58 38z" fill="url(#roofG)"/>
+          <rect x="170" y="152" width="20" height="32" rx="9" fill="#8a4b2f"/>
+          <circle cx="185" cy="169" r="1.6" fill="#ffd36e"/>
+          <rect class="win" x="142" y="146" width="18" height="16" rx="3" fill="#5b6a8c"/>
+          <rect class="win" x="200" y="146" width="18" height="16" rx="3" fill="#5b6a8c"/>
+          <circle class="win" cx="180" cy="122" r="6" fill="#5b6a8c"/>
+          <path d="M151 146v16M142 154h18M209 146v16M200 154h18" stroke="#f7d6ad" stroke-width="1.5"/>
+        </g>
+        <g class="fog" fill="#fff" opacity=".55">
+          <rect class="drift" x="10" y="120" width="200" height="8" rx="4" opacity=".6"/>
+          <rect class="drift2" x="150" y="140" width="200" height="8" rx="4" opacity=".5"/>
+          <rect class="drift" x="40" y="160" width="240" height="8" rx="4" opacity=".45"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="temp">
+      <div class="big num" id="otemp">--<sup>°</sup></div>
+      <div class="cond" id="cond">Loading</div>
+      <div class="when" id="when">--</div>
+      <div class="hl"><span>Feels <b id="feels">--</b></span><span>Humidity <b id="ohum">--</b></span><span>Wind <b id="wind">--</b></span></div>
+    </div>
+
+    <div class="facts">
+      <div class="fact"><div class="fi"><svg class="ico"><use href="#i-rise"/></svg></div><div><small>Sunrise</small><span class="num" id="rise">--</span></div></div>
+      <div class="fact"><div class="fi"><svg class="ico"><use href="#i-set"/></svg></div><div><small>Sunset</small><span class="num" id="set">--</span></div></div>
+      <div class="fact"><div class="fi"><svg class="ico"><use href="#i-home"/></svg></div><div><small>Indoor</small><span class="num" id="itemp">--</span></div></div>
+      <div class="fact"><div class="fi"><svg class="ico"><use href="#i-drop"/></svg></div><div><small>Humidity in</small><span class="num" id="ihum">--</span></div></div>
+    </div>
+  </section>
+
+  <div class="col">
+    <div class="banner" id="banner"><svg class="ico"><use href="#i-info"/></svg><span id="bannerTxt">Cannot reach the device.</span></div>
+
+    <!-- ============ LIVE POWER ============ -->
+    <section class="card" aria-label="Live power">
+      <div class="ch"><svg class="ico"><use href="#i-bolt"/></svg><h2>Live Power</h2><span class="meta" id="pzem">--</span></div>
+      <div class="live">
+        <div class="gauge">
+          <svg viewBox="0 0 120 120">
+            <defs><linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset=".55" stop-color="#ffb547"/><stop offset="1" stop-color="#ff5f6d"/></linearGradient></defs>
+            <circle class="trk" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="235.6 314.2"/>
+            <circle class="val" id="arc" cx="60" cy="60" r="50" fill="none" stroke="url(#gG)" stroke-width="10" stroke-linecap="round" stroke-dasharray="235.6 314.2" stroke-dashoffset="235.6"/>
+          </svg>
+          <div class="in"><div class="pw num" id="pw">--</div><div class="pu">watts</div><div class="pl" id="load">idle</div></div>
+        </div>
+        <div class="trend">
+          <div class="tl"><span id="tName">Power</span><b class="num" id="tNow">--</b><span class="spacer"></span><span id="tWin">last 4 min</span></div>
+          <div class="spark"><svg id="spark" viewBox="0 0 300 110" preserveAspectRatio="none">
+            <defs><linearGradient id="spG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" id="spS0" stop-color="#ffb547" stop-opacity=".45"/><stop offset="1" id="spS1" stop-color="#ffb547" stop-opacity="0"/></linearGradient></defs>
+            <path id="spA" fill="url(#spG)"/><path id="spL" class="ln" stroke="#ffb547"/><circle id="spD" r="4" fill="#fff"/>
+          </svg></div>
+          <div class="rng"><span id="tMin">min --</span><span id="tAvg">avg --</span><span id="tMax">max --</span></div>
+        </div>
+      </div>
+      <div class="caps" id="caps" role="tablist"></div>
+    </section>
+
+    <!-- ============ STATS ============ -->
+    <section class="stats" aria-label="Usage summary">
+      <div class="stat"><small><svg class="ico"><use href="#i-energy"/></svg>Today</small><div class="sv num" id="sToday">--<u>kWh</u></div><div class="sd" id="sTodayC">--</div></div>
+      <div class="stat"><small><svg class="ico"><use href="#i-cal"/></svg>This month</small><div class="sv num" id="sMonth">--<u>kWh</u></div><div class="sd" id="sMonthC">--</div></div>
+      <div class="stat"><small><svg class="ico"><use href="#i-coin"/></svg>Projected bill</small><div class="sv num" id="sProj">--</div><div class="sd" id="sProjD">--</div></div>
+    </section>
+
+    <!-- ============ WEEK ============ -->
+    <section class="card week" aria-label="This week">
+      <div class="ch"><svg class="ico"><use href="#i-cal"/></svg><h2>This Week</h2><span class="meta" style="color:rgba(255,255,255,.7)" id="wAvg">--</span></div>
+      <ul class="wl" id="week"></ul>
+    </section>
+
+    <!-- ============ MONTH ============ -->
+    <section class="card" aria-label="Monthly usage">
+      <div class="ch"><svg class="ico"><use href="#i-chart"/></svg><h2 id="mTitle">Monthly Usage</h2>
+        <div class="mtabs"><button class="on" data-m="cur">Current</button><button data-m="prev">Previous</button></div></div>
+      <div class="bars" id="bars"></div>
+      <div class="bx"><span>1</span><span>8</span><span>15</span><span>22</span><span>31</span></div>
+      <div class="msum">
+        <div class="stat"><small>Total</small><div class="sv num" id="mTot">--<u>kWh</u></div></div>
+        <div class="stat"><small>Daily avg</small><div class="sv num" id="mAvg">--<u>kWh</u></div></div>
+        <div class="stat"><small>Peak day</small><div class="sv num" id="mPeak">--<u>kWh</u></div><div class="sd" id="mPeakD">--</div></div>
+      </div>
+    </section>
+
+    <!-- ============ DEVICE ============ -->
+    <section class="card" id="device" aria-label="Device">
+      <div class="ch"><svg class="ico"><use href="#i-chip"/></svg><h2>Device</h2><span class="meta" id="fw">--</span></div>
+      <div class="dev">
+        <div class="kv"><small>Wi-Fi</small><span id="dWifi">--</span></div>
+        <div class="kv"><small>IP address</small><span id="dIp">--</span></div>
+        <div class="kv"><small>Hostname</small><span id="dHost">--</span></div>
+        <div class="kv"><small>MAC</small><span id="dMac">--</span></div>
+        <div class="kv"><small>Uptime</small><span id="dUp">--</span></div>
+        <div class="kv"><small>Free memory</small><span id="dHeap">--</span></div>
+        <div class="kv"><small>Clock</small><span id="dClock">--</span></div>
+        <div class="kv"><small>Weather sync</small><span id="dWx">--</span></div>
+      </div>
+      <div class="acts">
+        <a class="btn pri" href="/update"><svg class="ico"><use href="#i-up"/></svg>Firmware update</a>
+        <a class="btn" href="/api/status" target="_blank"><svg class="ico"><use href="#i-code"/></svg>Status API</a>
+        <a class="btn" href="/api/history" target="_blank"><svg class="ico"><use href="#i-code"/></svg>History API</a>
+      </div>
+    </section>
+    <div class="foot">Smart Monitor &middot; ESP8266 &middot; updates every 2 s</div>
+  </div>
+</main>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var DAYL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var DEMO=location.protocol==='file:'||/[?&]demo\b/.test(location.search);
+var HIST=120, POLL=2000;
+var S=null, H=null, cur='power', month='cur', fails=0, lastOk=0;
+var series={power:[],voltage:[],current:[],frequency:[],pf:[]};
+var METRICS=[
+  {k:'voltage',n:'Voltage',u:'V',d:1,i:'i-bolt',c1:'#ffd36e',c2:'#ff9f43'},
+  {k:'current',n:'Current',u:'A',d:2,i:'i-amp',c1:'#7dd3fc',c2:'#3b82f6'},
+  {k:'power',n:'Power',u:'W',d:0,i:'i-plug',c1:'#ffb547',c2:'#ff5f6d'},
+  {k:'frequency',n:'Freq',u:'Hz',d:1,i:'i-wave',c1:'#c4b5fd',c2:'#8b5cf6'},
+  {k:'pf',n:'PF',u:'',d:2,i:'i-pf',c1:'#86efac',c2:'#22c55e'}
+];
+
+function ok(v){return typeof v==='number'&&isFinite(v)}
+function f(v,d){return ok(v)?v.toFixed(d):'--'}
+function txt(id,v){var e=$(id);if(e&&e.textContent!==v)e.textContent=v}
+function html(id,v){var e=$(id);if(e&&e.innerHTML!==v)e.innerHTML=v}
+function pad(n){return(n<10?'0':'')+n}
+// Device epochs are already shifted to local time, so always read them with UTC getters.
+function D(epoch){return new Date(epoch*1000)}
+function hm(epoch){var d=D(epoch),h=d.getUTCHours();return((h%12)||12)+':'+pad(d.getUTCMinutes())+(h<12?' am':' pm')}
+function money(v){return ok(v)?(S&&S.usage?S.usage.currency:'')+v.toFixed(v>=100?0:2):'--'}
+function dur(s){var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+'d ':'')+(d||h?h+'h ':'')+m+'m'}
+
+/* ---------- capsules ---------- */
+function buildCaps(){
+  var h='';METRICS.forEach(function(m){
+    h+='<button class="cap'+(m.k===cur?' on':'')+'" role="tab" data-k="'+m.k+'" style="--c1:'+m.c1+';--c2:'+m.c2+'">'+
+      '<svg class="ico"><use href="#'+m.i+'"/></svg><span class="cv num" id="cv-'+m.k+'">--</span><span class="cl2">'+m.n+'</span></button>';
+  });
+  $('caps').innerHTML=h;
+  $('caps').addEventListener('click',function(e){var b=e.target.closest('.cap');if(!b)return;cur=b.dataset.k;
+    [].forEach.call(document.querySelectorAll('.cap'),function(x){x.classList.toggle('on',x===b)});drawSpark();});
+}
+function meta(k){for(var i=0;i<METRICS.length;i++)if(METRICS[i].k===k)return METRICS[i]}
+
+/* ---------- sparkline ---------- */
+function drawSpark(){
+  var m=meta(cur),a=series[cur],W=300,Hh=110;
+  $('spL').setAttribute('stroke',m.c2);$('spS0').setAttribute('stop-color',m.c2);$('spS1').setAttribute('stop-color',m.c2);
+  txt('tName',m.n);
+  var v=a.filter(ok);
+  if(v.length<2){$('spL').setAttribute('d','');$('spA').setAttribute('d','');$('spD').setAttribute('r',0);
+    txt('tNow',v.length?f(v[0],m.d)+' '+m.u:'--');txt('tMin','min --');txt('tMax','max --');txt('tAvg','avg --');return}
+  var lo=Math.min.apply(0,v),hi=Math.max.apply(0,v),sum=v.reduce(function(s,x){return s+x},0);
+  var span=hi-lo||Math.max(Math.abs(hi)*.05,1),pl=lo-span*.15,ph=hi+span*.15;
+  var step=W/Math.max(a.length-1,1),off=0,p=[];
+  a.forEach(function(x,i){if(ok(x))p.push([(off+i)*step,Hh-(x-pl)/(ph-pl)*Hh])});
+  var d='M'+p[0][0].toFixed(1)+' '+p[0][1].toFixed(1);
+  for(var i=1;i<p.length;i++){var c=(p[i-1][0]+p[i][0])/2;d+=' C'+c.toFixed(1)+' '+p[i-1][1].toFixed(1)+' '+c.toFixed(1)+' '+p[i][1].toFixed(1)+' '+p[i][0].toFixed(1)+' '+p[i][1].toFixed(1)}
+  $('spL').setAttribute('d',d);
+  $('spA').setAttribute('d',d+' L'+p[p.length-1][0].toFixed(1)+' '+Hh+' L'+p[0][0].toFixed(1)+' '+Hh+' Z');
+  var L=p[p.length-1];$('spD').setAttribute('cx',L[0]);$('spD').setAttribute('cy',L[1]);$('spD').setAttribute('r',4);
+  txt('tNow',f(v[v.length-1],m.d)+' '+m.u);txt('tWin','last '+Math.max(1,Math.round(a.length*POLL/60000))+' min');
+  txt('tMin','min '+f(lo,m.d));txt('tMax','max '+f(hi,m.d));txt('tAvg','avg '+f(sum/v.length,m.d));
+}
+
+/* ---------- weather scene ---------- */
+function wxKind(w){
+  if(!w||!w.ok)return null;
+  var ic=(w.icon||'').slice(0,2),m=(w.main||'').toLowerCase();
+  if(ic==='11'||m.indexOf('thunder')>=0)return'storm';
+  if(ic==='13'||m.indexOf('snow')>=0)return'snow';
+  if(ic==='09'||ic==='10'||m.indexOf('rain')>=0||m.indexOf('drizzle')>=0)return'rain';
+  if(ic==='50'||/mist|fog|haze|smoke|dust/.test(m))return'mist';
+  if(ic==='01'||m==='clear')return'clear';
+  return'clouds';
+}
+function skyFor(epoch,w){
+  var d=epoch?D(epoch):new Date(),h=epoch?d.getUTCHours()+d.getUTCMinutes()/60:d.getHours()+d.getMinutes()/60;
+  if(w&&w.ok&&w.sunrise&&w.sunset&&epoch){
+    var r=w.sunrise%86400/3600,s=w.sunset%86400/3600;
+    if(h<r-.5||h>=s+1)return'night';if(h<r+3)return'morning';if(h>=s-1.5)return'evening';return'day';
+  }
+  if(h<5||h>=20)return'night';if(h<10)return'morning';if(h>=17)return'evening';return'day';
+}
+function greet(epoch){var h=epoch?D(epoch).getUTCHours():new Date().getHours();
+  return h<5?'Good Night':h<12?'Good Morning':h<17?'Good Afternoon':h<21?'Good Evening':'Good Night'}
+
+/* ---------- render: live status ---------- */
+function render(){
+  if(!S)return;
+  var p=S.power||{},w=S.weather||{},t=S.time||{},dv=S.device||{},ind=S.indoor||{},u=S.usage||{};
+  var ep=t.synced?t.epoch:0,hero=$('hero');
+  // hero
+  hero.dataset.sky=skyFor(ep,w);hero.dataset.wx=wxKind(w)||'clouds';
+  hero.classList.toggle('lit',ok(p.power)&&p.power>=40);
+  hero.classList.toggle('cold',w.ok&&ok(w.temp)&&w.temp<15);
+  txt('greet',greet(ep));txt('devname',dv.name||'Smart Monitor');
+  txt('city',w.ok&&w.city?w.city:(dv.name||'Smart Monitor'));
+  if(ep){var d=D(ep);txt('when',DAYL[d.getUTCDay()]+', '+d.getUTCDate()+' '+MON[d.getUTCMonth()]+' · '+hm(ep))}
+  else txt('when','Waiting for time sync');
+  if(w.ok){
+    html('otemp',Math.round(w.temp)+'<sup>°</sup>');txt('cond',w.desc||w.main||'');
+    txt('feels',ok(w.feels)?Math.round(w.feels)+'°':'--');txt('ohum',ok(w.hum)?w.hum+'%':'--');
+    txt('wind',ok(w.wind)?(w.wind*3.6).toFixed(0)+' km/h':'--');
+    txt('rise',w.sunrise?hm(w.sunrise):'--');txt('set',w.sunset?hm(w.sunset):'--');
+  }else{
+    html('otemp',ok(ind.temp)?Math.round(ind.temp)+'<sup>°</sup>':'--<sup>°</sup>');
+    txt('cond',ok(ind.temp)?'Indoor':'Weather offline');txt('feels','--');txt('ohum','--');txt('wind','--');txt('rise','--');txt('set','--');
+  }
+  txt('itemp',ok(ind.temp)?ind.temp.toFixed(1)+'°C':'--');txt('ihum',ok(ind.hum)?Math.round(ind.hum)+'%':'--');
+
+  // live power
+  var max=u.maxLoad||5000,pw=p.online?p.power:NaN;
+  txt('pw',ok(pw)?(pw>=1000?(pw/1000).toFixed(2)+'k':pw.toFixed(0)):'--');
+  var frac=ok(pw)?Math.min(pw/max,1):0;$('arc').setAttribute('stroke-dashoffset',(235.6*(1-frac)).toFixed(1));
+  var ld=$('load');ld.className='pl'+(frac>.6?' hi':frac>.25?' mid':'');
+  txt('load',!p.online?'offline':pw<5?'idle':frac>.6?'heavy load':frac>.25?'moderate':'light load');
+  txt('pzem',p.online?'Meter online':'Meter offline');
+  METRICS.forEach(function(m){txt('cv-'+m.k,p.online&&ok(p[m.k])?(m.k==='power'&&p.power>=1000?(p.power/1000).toFixed(1)+'k':f(p[m.k],m.d))+(m.u&&m.k!=='power'?m.u:''):'--')});
+
+  // stats
+  var tdy=u.today,tar=u.tariff;
+  html('sToday',f(tdy,2)+'<u>kWh</u>');txt('sTodayC',ok(tdy)&&tar?money(tdy*tar)+' so far':'Energy since midnight');
+  if(H){
+    var mt=sum(H.cur.days)+(ok(tdy)?tdy:0);
+    html('sMonth',f(mt,1)+'<u>kWh</u>');txt('sMonthC',tar?money(mt*tar)+' to date':'Month to date');
+    if(ep){var dd=D(ep),dim=new Date(Date.UTC(dd.getUTCFullYear(),dd.getUTCMonth()+1,0)).getUTCDate(),el=dd.getUTCDate()-1+(dd.getUTCHours()*60+dd.getUTCMinutes())/1440;
+      var proj=el>.25?mt/el*dim:NaN;
+      txt('sProj',tar&&ok(proj)?money(proj*tar):ok(proj)?proj.toFixed(0)+' kWh':'--');
+      var pv=sum(H.prev.days);
+      if(ok(proj)&&pv>0){var ch=(proj-pv)/pv*100;html('sProjD','<span class="'+(ch>0?'up':'down')+'">'+(ch>0?'▲ ':'▼ ')+Math.abs(ch).toFixed(0)+'%</span> vs last month')}
+      else txt('sProjD',ok(proj)?f(proj,0)+' kWh estimated':'Needs more data');
+    }
+  }
+  renderWeek();renderMonth();
+
+  // device
+  txt('fw','v'+(dv.fw||'?'));
+  var q=dv.rssi,b=q>=-55?4:q>=-65?3:q>=-75?2:q<0?1:0,sg='<span class="sig">';
+  for(var i=1;i<=4;i++)sg+='<i class="'+(i<=b?'on':'')+'"></i>';
+  html('dWifi',sg+'</span>'+(dv.ssid?esc(dv.ssid)+' · ':'')+(q<0?q+' dBm':'offline'));
+  txt('dIp',dv.ip||'--');txt('dHost',dv.host?dv.host+'.local':'--');txt('dMac',dv.mac||'--');
+  txt('dUp',ok(dv.uptime)?dur(dv.uptime):'--');txt('dHeap',ok(dv.heap)?(dv.heap/1024).toFixed(1)+' KB':'--');
+  txt('dClock',t.synced?'NTP synced':'Not synced');
+  txt('dWx',w.ok&&w.age!=null?(w.age<90?'just now':Math.round(w.age/60)+' min ago'):'unavailable');
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function sum(a){return(a||[]).reduce(function(s,x){return s+(ok(x)?x:0)},0)}
+
+/* ---------- history lookups ---------- */
+function dayVal(y,m,d){ // m: 1-12
+  if(!H)return null;var k=y*100+m;
+  if(H.cur.key===k)return H.cur.days[d-1];if(H.prev.key===k)return H.prev.days[d-1];return null;
+}
+function renderWeek(){
+  if(!S||!S.time||!S.time.synced){html('week','<li class="wr"><span class="wd">--</span><span class="wb">Waiting for time sync</span><span></span></li>');return}
+  var ep=S.time.epoch,rows=[],vals=[];
+  for(var i=0;i<7;i++){var d=D(ep-i*86400),v=i===0?S.usage.today:dayVal(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());
+    rows.push({d:d,v:ok(v)?v:null,today:i===0});if(ok(v))vals.push(v)}
+  var mx=Math.max.apply(0,vals.concat([.1])),avg=vals.length?sum(vals)/vals.length:0;
+  txt('wAvg',vals.length?'avg '+avg.toFixed(1)+' kWh/day':'--');
+  var h='';rows.forEach(function(r){
+    var tag=r.v==null?'no data':r.today?'so far':r.v>avg*1.25?'High':r.v<avg*.75?'Low':'Normal';
+    h+='<li class="wr'+(r.today?' today':'')+'"><span class="wd">'+(r.today?'Today':DAYS[r.d.getUTCDay()])+'<em>'+r.d.getUTCDate()+' '+MON[r.d.getUTCMonth()]+'</em></span>'+
+      '<span class="wb"><span class="tag">'+tag+'</span><span class="bar"><i style="width:'+(r.v==null?0:Math.max(r.v/mx*100,3)).toFixed(0)+'%"></i></span></span>'+
+      '<span class="wv num">'+(r.v==null?'--':r.v.toFixed(r.v<10?2:1))+'<u>kWh</u></span></li>';
+  });
+  html('week',h);
+}
+function renderMonth(){
+  if(!H)return;var m=H[month],ep=S&&S.time&&S.time.synced?S.time.epoch:0,days=m.days.slice();
+  var isCur=month==='cur',today=ep?D(ep).getUTCDate():0;
+  if(isCur&&today&&S&&ok(S.usage.today))days[today-1]=S.usage.today;
+  var ky=m.key,y=Math.floor(ky/100),mo=ky%100,dim=ky?new Date(Date.UTC(y,mo,0)).getUTCDate():31;
+  txt('mTitle',ky?MON[mo-1]+' '+y:'Monthly Usage');
+  var mx=Math.max.apply(0,days.filter(ok).concat([.1])),h='',pk=0,pkd=0,n=0,tot=0;
+  for(var i=0;i<31;i++){var v=days[i],has=i<dim&&ok(v)&&v>0,t=isCur&&i+1===today;
+    if(i<dim&&ok(v)&&(!isCur||!today||i+1<=today)){tot+=v;if(i+1!==today||!isCur)n++;if(v>pk){pk=v;pkd=i+1}}
+    h+='<i class="'+(t?'t':has?'':'z')+'" style="height:'+(has?Math.max(v/mx*100,4):3).toFixed(0)+'%;'+(i>=dim?'opacity:.25':'')+'" data-t="'+(i+1)+' · '+(ok(v)?v.toFixed(2):'0')+' kWh"></i>'}
+  html('bars',h);
+  html('mTot',tot.toFixed(1)+'<u>kWh</u>');html('mAvg',(n?(tot-(isCur&&today&&ok(days[today-1])?days[today-1]:0))/n:0).toFixed(2)+'<u>kWh</u>');
+  html('mPeak',pk.toFixed(2)+'<u>kWh</u>');txt('mPeakD',pkd&&ky?pkd+' '+MON[mo-1]:'--');
+}
+[].forEach.call(document.querySelectorAll('.mtabs button'),function(b){b.addEventListener('click',function(){
+  month=b.dataset.m;[].forEach.call(document.querySelectorAll('.mtabs button'),function(x){x.classList.toggle('on',x===b)});renderMonth()})});
+
+/* ---------- networking ---------- */
+function get(url){
+  if(DEMO)return Promise.resolve(demo(url));
+  var c=window.AbortController?new AbortController():null,tm=setTimeout(function(){c&&c.abort()},4000);
+  return fetch(url,{cache:'no-store',signal:c&&c.signal}).then(function(r){clearTimeout(tm);if(!r.ok)throw Error(r.status);return r.json()});
+}
+function setConn(on){
+  $('dot').className='dot'+(on?' live':' off');txt('conn',on?(DEMO?'Demo':'Live'):'Offline');
+  $('banner').classList.toggle('show',!on);
+}
+function poll(){
+  get('/api/status').then(function(s){
+    S=s;fails=0;lastOk=Date.now();setConn(true);
+    var p=s.power||{};METRICS.forEach(function(m){var a=series[m.k];a.push(p.online?p[m.k]:NaN);if(a.length>HIST)a.shift()});
+    render();drawSpark();
+  }).catch(function(){fails++;if(fails>=2){setConn(false);txt('bannerTxt','Cannot reach the device. Retrying…')}})
+  .then(function(){setTimeout(poll,document.hidden?POLL*5:POLL)});
+}
+function pollHist(){get('/api/history').then(function(h){H=h;render()}).catch(function(){}).then(function(){setTimeout(pollHist,60000)})}
+
+/* ---------- demo data (open the file directly or add ?demo) ---------- */
+var demoT0=Date.now();
+function demo(url){
+  var now=Math.floor(Date.now()/1000)+19800,el=(Date.now()-demoT0)/1000,t=Math.sin(el/9);
+  if(url==='/api/history'){
+    var d=D(now),cm=d.getUTCMonth()+1,cy=d.getUTCFullYear(),pm=cm===1?12:cm-1,py=cm===1?cy-1:cy,cur=[],prev=[];
+    for(var i=0;i<31;i++){cur.push(i<d.getUTCDate()-1?+(5+3*Math.sin(i*1.7)+Math.random()*2).toFixed(2):0);prev.push(+(5.5+3*Math.cos(i*1.3)+Math.random()*2).toFixed(2))}
+    return{cur:{key:cy*100+cm,days:cur},prev:{key:py*100+pm,days:prev}};
+  }
+  var pw=620+380*t+Math.random()*60,v=229+3*Math.sin(el/5)+Math.random(),pf=.92+.05*Math.sin(el/7);
+  return{device:{name:'Power Monitor',fw:'3.0',host:'smartmonitor',ip:'192.168.1.42',mac:'5C:CF:7F:12:34:56',ssid:'HomeWiFi',rssi:-58,uptime:183420+el,heap:28456},
+    time:{synced:true,epoch:now},
+    power:{online:true,voltage:v,current:pw/(v*pf),power:pw,energy:1284.532,frequency:50+.05*Math.sin(el/3),pf:pf},
+    indoor:{temp:27.4,hum:58},
+    weather:{ok:true,temp:31.6,feels:35.2,hum:62,wind:3.4,desc:'scattered clouds',main:'Clouds',icon:'03d',city:'Chennai',sunrise:Math.floor(now/86400)*86400+6*3600+22*60,sunset:Math.floor(now/86400)*86400+17*3600+51*60,age:120},
+    usage:{today:4.82+el/3600,tariff:6.5,currency:'₹',maxLoad:5000}};
+}
+
+buildCaps();poll();pollHist();
+})();
+</script>
+</body>
+</html>

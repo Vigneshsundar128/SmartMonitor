@@ -7,7 +7,7 @@
 // Stores finalized daily kWh for the current calendar month and the previous
 // calendar month. A new month moves current-month data into previous-month data.
 static const uint32_t kMagic = 0xD4172026;
-static const int kDaysPerMonth = 31;
+static const int kDaysPerMonth = kDailyTrackerDays;
 static const int kEepromSize = 320;
 static const int kAddrMagic = 0;
 static const int kAddrLastDayNumber = 4;
@@ -249,3 +249,16 @@ void daily_tracker_display() {
     display_daily_page("Previous", g_previousMonthKey, g_previousDays, page - 1 - kPagesPerMonth);
   }
 }
+
+float daily_tracker_today_kwh(float currentEnergy) {
+  if (g_lastDayNumber == 0 || isnan(currentEnergy) || timekeeper_get_epoch() == 0) {
+    return NAN;
+  }
+  float used = currentEnergy - g_lastEnergyTotal;
+  return used < 0.0f ? 0.0f : used;
+}
+
+uint32_t daily_tracker_current_month_key() { return g_currentMonthKey; }
+uint32_t daily_tracker_previous_month_key() { return g_previousMonthKey; }
+const float* daily_tracker_current_days() { return g_currentDays; }
+const float* daily_tracker_previous_days() { return g_previousDays; }

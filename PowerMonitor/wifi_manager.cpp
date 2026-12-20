@@ -1,11 +1,13 @@
 #include "wifi_manager.h"
 #include "config.h"
 #include <string.h>
+#include <ESP8266mDNS.h>
 
 static unsigned long lastReconnectAttempt = 0;
 static bool g_wasConnected = false;
 static wl_status_t g_lastLoggedStatus = WL_IDLE_STATUS;
 static uint8_t g_reconnectFailures = 0;
+static bool g_mdnsStarted = false;
 
 static bool wifi_credentials_configured() {
   return Config::Wifi::kSsid[0] != '\0' &&
@@ -20,6 +22,7 @@ void wifi_begin() {
 
   WiFi.mode(WIFI_STA);
   WiFi.persistent(false);
+  WiFi.hostname(Config::Device::kHostname);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.setAutoReconnect(true);
   WiFi.begin(Config::Wifi::kSsid, Config::Wifi::kPassword);
@@ -39,6 +42,16 @@ void wifi_update() {
       Serial.println(WiFi.localIP());
       g_wasConnected = true;
       g_reconnectFailures = 0;
+      if (!g_mdnsStarted && MDNS.begin(Config::Device::kHostname)) {
+        MDNS.addService("http", "tcp", Config::Web::kPort);
+        g_mdnsStarted = true;
+        Serial.print("mDNS: http://");
+        Serial.print(Config::Device::kHostname);
+        Serial.println(".local");
+      }
+    }
+    if (g_mdnsStarted) {
+      MDNS.update();
     }
     return;
   }
@@ -78,4 +91,8 @@ IPAddress wifi_get_local_ip() {
 
 String wifi_get_mac() {
   return WiFi.macAddress();
+}
+
+int32_t wifi_get_rssi() {
+  return wifi_is_connected() ? WiFi.RSSI() : 0;
 }

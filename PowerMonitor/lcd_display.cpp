@@ -10,7 +10,8 @@ LiquidCrystal_I2C lcd(0x27,20,4);
 volatile bool screenToggle = false;
 volatile bool LCD_LED = true;
 volatile bool backlightToggleRequested = false;
-volatile unsigned long lastInterruptTime = 0;
+static volatile unsigned long lastScreenPress = 0;
+static volatile unsigned long lastBacklightPress = 0;
 const unsigned long debounceDelay = 500;
 static char lcdLineCache[4][21];
 
@@ -100,17 +101,17 @@ void lcd_write_line(uint8_t row, const String& text) {
 // Interrupt handlers
 void IRAM_ATTR onScreenButton() {
   unsigned long currentTime = millis();
-  if (currentTime - lastInterruptTime > debounceDelay) {
+  if (currentTime - lastScreenPress > debounceDelay) {
     screenToggle = true;
-    lastInterruptTime = currentTime;
+    lastScreenPress = currentTime;
   }
 }
 
 void IRAM_ATTR onBacklightButton() {
   unsigned long currentTime = millis();
-  if (currentTime - lastInterruptTime > debounceDelay) {
+  if (currentTime - lastBacklightPress > debounceDelay) {
     backlightToggleRequested = true;
-    lastInterruptTime = currentTime;
+    lastBacklightPress = currentTime;
   }
 }
 
