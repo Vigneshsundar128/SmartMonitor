@@ -11,6 +11,7 @@
 #include "daily_tracker.h"
 #include "watchdog.h"
 #include "scheduler.h"
+#include "settings.h"
 
 // Application-wide globals
 extern volatile bool screenToggle;
@@ -26,10 +27,32 @@ static int g_currentScreen = 0;
 
 static void task_network() {
   wifi_update();
+  settings_process();  // saves settings from the setup page, factory reset, planned restarts
   ota_loop();
 }
 
+// Holding the screen button for Config::Portal::kFactoryResetHoldMs erases the settings.
+static void check_factory_reset_hold() {
+  static unsigned long pressedSince = 0;
+  static bool done = false;
+  if (digitalRead(BTN_SCREEN_PIN) != LOW) {
+    pressedSince = 0;
+    return;
+  }
+  if (pressedSince == 0) {
+    pressedSince = millis();
+  } else if (!done && millis() - pressedSince >= Config::Portal::kFactoryResetHoldMs) {
+    done = true;
+    lcd_clear();
+    lcd_write_line(0, "Factory reset");
+    lcd_write_line(1, "Settings erased");
+    lcd_write_line(2, "Restarting...");
+    settings_request_factory_reset();
+  }
+}
+
 static void task_buttons() {
+  check_factory_reset_hold();
   lcd_process();
   if (screenToggle) {
     screenToggle = false;
@@ -38,7 +61,22 @@ static void task_buttons() {
   }
 }
 
+// Shown instead of the normal pages while the device has no working Wi-Fi and the hotspot is open.
+static void show_setup_screen() {
+  char line[21];
+  lcd_write_line(0, "WiFi Setup: join");
+  lcd_write_line(1, wifi_ap_ssid());
+  snprintf(line, sizeof(line), "Pass: %s", Config::Portal::kApPassword);
+  lcd_write_line(2, line);
+  snprintf(line, sizeof(line), "Open %s", wifi_ap_ip().toString().c_str());
+  lcd_write_line(3, line);
+}
+
 static void task_display() {
+  if (wifi_portal_active() && !wifi_is_connected()) {
+    show_setup_screen();
+    return;
+  }
   switch (g_currentScreen) {
     case 0: timekeeper_display(); break;
     case 1: energy_display(); break;
@@ -80,6 +118,7 @@ void setup() {
   lcd_clear();
   watchdog_feed();
 
+  settings_begin();  // must come first: Wi-Fi, clock and weather read the saved settings
   wifi_begin();
   ota_setup();
   timekeeper_begin();

@@ -6,7 +6,7 @@
 // watchdog between tasks, times every run and counts runs that exceed the task's budget,
 // so a slow task shows up in /api/status instead of silently starving the others.
 //
-// The task split mirrors the FreeRTOS design in docs/ARCHITECTURE.md, so moving to an ESP32
+// The task split mirrors the FreeRTOS design in README.md (Ecosystem architecture), so moving to an ESP32
 // later means wrapping each task function in a FreeRTOS task.
 #include <stdint.h>
 

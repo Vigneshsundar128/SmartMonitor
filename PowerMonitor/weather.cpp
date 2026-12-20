@@ -7,6 +7,7 @@
 #include "wifi_manager.h"
 #include "watchdog.h"
 #include "config.h"
+#include "settings.h"
 
 static WeatherData g_wx;
 
@@ -66,9 +67,9 @@ void weather_update() {
     return;
   }
 
-  const char* url = Config::Weather::kApiUrl;
-  if (url[0] == '\0' || strcmp(url, "YOUR_OPENWEATHERMAP_URL") == 0) {
-    Serial.println("Skipping weather update: weather API URL not configured");
+  char url[200];
+  if (!settings_weather_url(url, sizeof(url))) {
+    Serial.println("Skipping weather update: weather city or API key not set (setup page)");
     return;
   }
 

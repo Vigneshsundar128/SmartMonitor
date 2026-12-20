@@ -5,13 +5,14 @@
 #include <TimeLib.h>
 #include "lcd_display.h"
 #include "config.h"
+#include "settings.h"
 
 // Time comes from NTP only (no RTC module). The ESP8266 core's SNTP client runs inside the
 // network stack: it never blocks the firmware, starts as soon as Wi-Fi has an IP address,
 // retries on its own and resyncs every Config::Time::kResyncIntervalMs. Between syncs the
 // chip's system clock keeps counting.
 //
-// Epochs returned by timekeeper_get_epoch() are LOCAL time (UTC + kUtcOffsetSeconds),
+// Epochs returned by timekeeper_get_epoch() are LOCAL time (UTC + the offset from settings),
 // because the daily tracker and the dashboard expect that. timekeeper_get_utc() gives UTC.
 
 // Any clock before this is "never synced" (the system clock starts at 1970 after boot).
@@ -60,7 +61,7 @@ unsigned long timekeeper_get_utc() {
 
 unsigned long timekeeper_get_epoch() {
   const unsigned long utc = timekeeper_get_utc();
-  return utc ? utc + Config::Time::kUtcOffsetSeconds : 0;
+  return utc ? (unsigned long)((long)utc + settings_utc_offset_seconds()) : 0;
 }
 
 unsigned long timekeeper_seconds_since_sync() {
